@@ -6,6 +6,9 @@ namespace Catglobe.ResXFileCodeGenerator.Tests;
 
 public class IncrementalCacheabilityTests
 {
+    private static readonly string UserSourcePath = Path.Combine("MyNamespace", "MyResources.cs");
+    private static readonly string ResourcesPath = Path.ChangeExtension(UserSourcePath, ".resx");
+
     private static readonly string ResxXml = string.Join("\n",
         @"<?xml version=""1.0"" encoding=""utf-8""?>",
         @"<root>",
@@ -129,8 +132,8 @@ namespace MyNamespace
             assemblyName: "TestAssembly",
             syntaxTrees: new[]
             {
-                CSharpSyntaxTree.ParseText(ResxSettingsAttributeSource, path: @"C:\Project\Catglobe.ResXFileCodeGenerator\Attributes.cs"),
-                CSharpSyntaxTree.ParseText(userSource, path: @"C:\Project\MyNamespace\MyResources.cs"),
+                CSharpSyntaxTree.ParseText(ResxSettingsAttributeSource, path: Path.Combine("Catglobe.ResXFileCodeGenerator", "Attributes.cs")),
+                CSharpSyntaxTree.ParseText(userSource, path: UserSourcePath),
             },
             references: CreateReferences(),
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
@@ -175,8 +178,7 @@ namespace MyNamespace
     public void Pipeline_CachesAllTrackedSteps_WhenInputsAreUnchanged()
     {
         var compilation = CreateCompilation(UserSourceWithAttribute);
-        var resxText = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\MyResources.resx", ResxXml);
+        var resxText = new AdditionalTextStub(ResourcesPath, ResxXml);
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new SourceGenerator().AsSourceGenerator()],
@@ -191,6 +193,8 @@ namespace MyNamespace
 
         var reasons = GetStepReasons(driver.GetRunResult());
 
+        reasons.ShouldContainKey("allResxFiles");
+        reasons.ShouldContainKey("classAttributes");
         foreach (var (step, reasonList) in reasons)
         {
             reasonList.ShouldAllBe(
@@ -203,10 +207,9 @@ namespace MyNamespace
     public void Pipeline_AddingFile_NewFileIsNew_ExistingFileStaysCached()
     {
         var compilation = CreateCompilation(UserSourceWithAttribute);
-        var resx1 = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\MyResources.resx", ResxXml);
+        var resx1 = new AdditionalTextStub(ResourcesPath, ResxXml);
         var resx2 = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\OtherResources.resx", ResxXml);
+            Path.Combine("MyNamespace", "OtherResources.resx"), ResxXml);
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new SourceGenerator().AsSourceGenerator()],
@@ -235,10 +238,9 @@ namespace MyNamespace
     public void Pipeline_ChangingFileContent_OnlyThatFileIsAffected()
     {
         var compilation = CreateCompilation(UserSourceWithAttribute);
-        var resxBefore = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\MyResources.resx", ResxXml);
+        var resxBefore = new AdditionalTextStub(ResourcesPath, ResxXml);
         var resxAfter = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\MyResources.resx",
+            ResourcesPath,
             ResxXml.Replace(">MyValue<", ">ChangedValue<"));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
@@ -267,8 +269,7 @@ namespace MyNamespace
         var compileWithoutAttr = CreateCompilation(UserSourceWithoutAttribute);
         var compileWithAttr = CreateCompilation(UserSourceWithAttribute);
 
-        var resxText = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\MyResources.resx", ResxXml);
+        var resxText = new AdditionalTextStub(ResourcesPath, ResxXml);
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new SourceGenerator().AsSourceGenerator()],
@@ -293,8 +294,7 @@ namespace MyNamespace
         var compileWithAttr = CreateCompilation(UserSourceWithAttribute);
         var compileWithoutAttr = CreateCompilation(UserSourceWithoutAttribute);
 
-        var resxText = new AdditionalTextStub(
-            @"C:\Project\MyNamespace\MyResources.resx", ResxXml);
+        var resxText = new AdditionalTextStub(ResourcesPath, ResxXml);
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             generators: [new SourceGenerator().AsSourceGenerator()],
