@@ -135,10 +135,21 @@ internal sealed partial class StringBuilderGenerator : IGenerator
         }
 
         string containerClassName = options.ClassName;
+        string containerTypeName = options.ClassName;
+
+        if (classSpec is not null)
+        {
+	        // The generated members live inside the class declared by [ResxSettings], which may have
+	        // a different name (and namespace) than the resx file it is bound to. Use the declared
+	        // type for typeof(...), otherwise ResourceManager mode generates an unresolved type name.
+	        containerClassName = classSpec.SymbolReference.TheType.Name;
+	        containerTypeName = classSpec.SymbolReference.TheType.FullyQualifiedName;
+        }
 
         if (options.InnerClassVisibility != Visibility.NotGenerated)
         {
 	        containerClassName = string.IsNullOrEmpty(options.InnerClassName) ? "Resources" : options.InnerClassName;
+	        containerTypeName = containerClassName;
 	        if (!string.IsNullOrEmpty(options.InnerClassInstanceName))
             {
 	            if (options.StaticClass || options.StaticMembers)
@@ -183,7 +194,7 @@ internal sealed partial class StringBuilderGenerator : IGenerator
 		if (options.UseResManager)
             GenerateCode(parsed.Value, options,  indent, containerClassName, builder, errorsAndWarnings, cancellationToken);
         else
-            GenerateResourceManager(parsed.Value, options, indent, containerClassName, builder, errorsAndWarnings, cancellationToken);
+            GenerateResourceManager(parsed.Value, options, indent, containerClassName, containerTypeName, builder, errorsAndWarnings, cancellationToken);
 
         if (options.InnerClassVisibility != Visibility.NotGenerated)
         {
