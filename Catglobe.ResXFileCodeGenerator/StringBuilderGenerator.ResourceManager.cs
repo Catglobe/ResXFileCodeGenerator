@@ -7,11 +7,12 @@ internal sealed partial class StringBuilderGenerator : IGenerator
 		    parsed, FileOptions options,
 	    int indent,
 	    string containerClassName,
+	    string containerTypeName,
 	    StringBuilder builder,
 	    List<Diagnostic> errorsAndWarnings,
 	    CancellationToken cancellationToken)
     {
-        GenerateResourceManagerMembers(builder, indent, containerClassName, options);
+        GenerateResourceManagerMembers(builder, indent, containerTypeName, options);
 
         var (fallback, _) = parsed;
         foreach (var kvp in fallback)
@@ -82,7 +83,7 @@ internal sealed partial class StringBuilderGenerator : IGenerator
     private static void GenerateResourceManagerMembers(
         StringBuilder builder,
         int indent,
-        string containerClassName,
+        string containerTypeName,
         FileOptions options
     )
     {
@@ -105,7 +106,7 @@ internal sealed partial class StringBuilderGenerator : IGenerator
         builder.Append("(\"");
         builder.Append(options.EmbeddedFilename);
         builder.Append("\", typeof(");
-        builder.Append(containerClassName);
+        builder.Append(containerTypeName);
         builder.AppendLineLF(").Assembly);");
 
         builder.Append(' ', indent);
