@@ -36,9 +36,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Include="buildTransitive\**">
+    <None Update="buildTransitive/Catglobe.ResXFileCodeGenerator.props">
       <Pack>true</Pack>
-      <PackagePath>build\</PackagePath>
+      <PackagePath>build/Catglobe.ResXFileCodeGenerator.props</PackagePath>
     </None>
 		  <None Include="..\README.md" Pack="true" PackagePath="" />
   </ItemGroup>
