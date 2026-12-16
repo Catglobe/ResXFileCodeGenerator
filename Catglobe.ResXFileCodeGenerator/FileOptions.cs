@@ -15,6 +15,7 @@ internal sealed record FileOptions
     public string? CustomToolNamespace { get; init; }
     public string LocalNamespace { get; init; } = null!;
     public bool UseResManager { get; init; }
+    public bool UseDependentUponConvention { get; init; }
     public string EmbeddedFilename { get; init; } = null!;
     public bool IsValid { get; init; } = true;
 	//this gets mutated
@@ -135,5 +136,6 @@ internal sealed record FileOptions
         }
 
         IsValid = globalOptions.IsValid;
+        UseDependentUponConvention = globalOptions.UseDependentUponConvention;
     }
 }
