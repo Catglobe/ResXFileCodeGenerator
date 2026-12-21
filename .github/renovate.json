@@ -79,8 +79,7 @@
         "docker-images/**",
         ".github/workflows/**"
       ],
-      "automerge": true,
-      "automergeType": "branch"
+      "automerge": false
     }
   ]
 }
