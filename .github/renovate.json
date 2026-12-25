@@ -15,38 +15,40 @@
   ],
   "separateMajorMinor": true,
   "kubernetes": {
-    "fileMatch": "\\.yaml$"
+    "managerFilePatterns": [
+      "/\\.yaml$/"
+    ]
   },
   "customManagers": [
     {
       "customType": "regex",
-      "fileMatch": [
-        "(^|/|\\.)[dD]ockerfile$"
-      ],
       "matchStrings": [
         "datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s+ENV .*?_VERSION[=\\s](?<currentValue>.*)\\s"
       ],
-      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "managerFilePatterns": [
+        "/(^|/|\\.)[dD]ockerfile$/"
+      ]
     },
     {
       "customType": "regex",
-      "fileMatch": [
-        "(^|/|\\.)values\\.yaml$"
-      ],
       "matchStrings": [
         "datasource=(?<datasource>.*?) depName=(?<depName>.*?)( versioning=(?<versioning>.*?))?\\s+tag:\\s*(?<currentValue>.*)\\s"
       ],
-      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}",
+      "managerFilePatterns": [
+        "/(^|/|\\.)values\\.yaml$/"
+      ]
     },
     {
       "customType": "regex",
-      "fileMatch": [
-        "(^|/|\\.)[dD]ockerfile$"
-      ],
       "matchStrings": [
         "ARG IMAGE=(?<depName>.*?):(?<currentValue>.*?)(@(?<currentDigest>sha256:[a-f0-9]+))?\\s"
       ],
-      "datasourceTemplate": "docker"
+      "datasourceTemplate": "docker",
+      "managerFilePatterns": [
+        "/(^|/|\\.)[dD]ockerfile$/"
+      ]
     }
   ],
   "packageRules": [
@@ -81,5 +83,8 @@
       ],
       "automerge": false
     }
-  ]
+  ],
+  "dependencyDashboard": {
+    "enabled": true
+  }
 }
