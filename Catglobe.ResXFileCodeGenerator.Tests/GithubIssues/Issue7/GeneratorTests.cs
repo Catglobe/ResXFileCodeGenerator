@@ -21,6 +21,35 @@ public partial class TimesetTypeResources
 }
 """;
 
+	private const string NestedUserSource = """
+using Catglobe.ResXFileCodeGenerator;
+
+namespace MyNamespace;
+
+public partial class Outer
+{
+    [ResxSettings]
+    public partial class Inner
+    {
+    }
+}
+""";
+
+	private const string MultipleTypesUserSource = """
+using Catglobe.ResXFileCodeGenerator;
+
+namespace MyNamespace;
+
+public class FirstType
+{
+}
+
+[ResxSettings]
+public partial class TimesetTypeResources
+{
+}
+""";
+
 	private const string ResxXml = """
 <?xml version="1.0" encoding="utf-8"?>
 <root>
@@ -33,35 +62,98 @@ public partial class TimesetTypeResources
 	[Fact]
 	public void ClassSpec_WithUseResManagerFalse_UsesDeclaredClassForResourceManagerAssembly()
 	{
+		var (generatedSource, outputCompilation) = Run(UserSource);
+
+		generatedSource.ShouldContain("typeof(global::MyNamespace.TimesetTypeResources).Assembly");
+		generatedSource.ShouldNotContain("typeof(TimesetEnumerations)");
+		generatedSource.ShouldContain("new ResourceManager(\"MyNamespace.TimesetEnumerations\", ");
+
+		AssertCompiles(outputCompilation);
+	}
+
+	[Fact]
+	public void ClassSpec_WithDependentUponConvention_UsesDeclaredClassForResourceManagerBaseName()
+	{
+		var (generatedSource, outputCompilation) = Run(UserSource, dependentUponConvention: "true");
+
+		generatedSource.ShouldContain("new ResourceManager(\"MyNamespace.TimesetTypeResources\", typeof(global::MyNamespace.TimesetTypeResources).Assembly)");
+		generatedSource.ShouldNotContain("MyNamespace.TimesetEnumerations");
+
+		AssertCompiles(outputCompilation);
+	}
+
+	[Fact]
+	public void ClassSpec_WithDependentUponConvention_AndNestedClass_UsesOutermostTypeName()
+	{
+		var (generatedSource, outputCompilation) = Run(NestedUserSource, dependentUponConvention: "true");
+
+		generatedSource.ShouldContain("new ResourceManager(\"MyNamespace.Outer\", typeof(global::MyNamespace.Outer.Inner).Assembly)");
+
+		AssertCompiles(outputCompilation);
+	}
+
+	[Fact]
+	public void ClassSpec_WithDependentUponConvention_UsesFirstTypeInMatchingFile()
+	{
+		var (generatedSource, outputCompilation) = Run(MultipleTypesUserSource, dependentUponConvention: "true");
+
+		generatedSource.ShouldContain("new ResourceManager(\"MyNamespace.FirstType\", typeof(global::MyNamespace.TimesetTypeResources).Assembly)");
+
+		AssertCompiles(outputCompilation);
+	}
+
+	[Fact]
+	public void ClassSpec_WithoutDependentUponConvention_KeepsResxFileName()
+	{
+		var (generatedSource, outputCompilation) = Run(UserSource, dependentUponConvention: "false");
+
+		generatedSource.ShouldContain("new ResourceManager(\"MyNamespace.TimesetEnumerations\", typeof(global::MyNamespace.TimesetTypeResources).Assembly)");
+
+		AssertCompiles(outputCompilation);
+	}
+
+	private static (string GeneratedSource, Compilation OutputCompilation) Run(
+		string userSource,
+		string? dependentUponConvention = null)
+	{
 		var compilation = CSharpCompilation.Create(
 			assemblyName: "Issue7TestAssembly",
-			syntaxTrees: [CSharpSyntaxTree.ParseText(UserSource, path: "/Project/MyNamespace/TimesetEnumerations.cs")],
+			syntaxTrees: [CSharpSyntaxTree.ParseText(userSource, path: "/Project/MyNamespace/TimesetEnumerations.cs")],
 			references: CreateReferences(),
 			options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+		var globalOptions = new Dictionary<string, string>
+		{
+			["build_property.MSBuildProjectFullPath"] = "/Project/Project.csproj",
+			["build_property.MSBuildProjectName"] = "Project",
+			["build_property.ResXFileCodeGenerator_UseResManager"] = "false",
+		};
+		if (dependentUponConvention is not null)
+		{
+			globalOptions["build_property.EmbeddedResourceUseDependentUponConvention"] = dependentUponConvention;
+		}
 
 		GeneratorDriver driver = CSharpGeneratorDriver.Create(
 			generators: [new SourceGenerator().AsSourceGenerator()],
 			additionalTexts: [new AdditionalTextStub("/Project/MyNamespace/TimesetEnumerations.resx", ResxXml)],
 			parseOptions: new CSharpParseOptions(LanguageVersion.Latest),
-			optionsProvider: new TestAnalyzerConfigOptionsProvider());
+			optionsProvider: new TestAnalyzerConfigOptionsProvider(globalOptions));
 
 		driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var outputCompilation, out var diagnostics);
-
 		diagnostics.ShouldBeEmpty();
 
 		var runResult = driver.GetRunResult();
 		var generated = runResult.Results
 			.SelectMany(x => x.GeneratedSources)
 			.Single(x => x.HintName.EndsWith("TimesetEnumerations.g.cs", StringComparison.Ordinal));
-		var generatedSource = generated.SourceText.ToString();
 
-		generatedSource.ShouldContain("typeof(global::MyNamespace.TimesetTypeResources).Assembly");
-		generatedSource.ShouldNotContain("typeof(TimesetEnumerations)");
+		return (generated.SourceText.ToString(), outputCompilation);
+	}
 
+	private static void AssertCompiles(Compilation outputCompilation) =>
 		outputCompilation.GetDiagnostics()
 			.Where(x => x.Severity == DiagnosticSeverity.Error)
 			.ShouldBeEmpty();
-	}
 
 	private static ImmutableArray<MetadataReference> CreateReferences()
 	{
@@ -74,17 +166,11 @@ public partial class TimesetTypeResources
 			MetadataReference.CreateFromFile(typeof(ResxSettingsAttribute).Assembly.Location));
 	}
 
-	private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
+	private sealed class TestAnalyzerConfigOptionsProvider(IReadOnlyDictionary<string, string> globalOptions) : AnalyzerConfigOptionsProvider
 	{
 		private static readonly AnalyzerConfigOptions s_fileOptions = new TestAnalyzerConfigOptions(new Dictionary<string, string>());
 
-		public override AnalyzerConfigOptions GlobalOptions { get; } = new TestAnalyzerConfigOptions(new Dictionary<string, string>
-		{
-			["build_property.MSBuildProjectFullPath"] = "/Project/Project.csproj",
-			["build_property.MSBuildProjectName"] = "Project",
-			["build_property.RootNamespace"] = "MyNamespace",
-			["build_property.ResXFileCodeGenerator_UseResManager"] = "false",
-		});
+		public override AnalyzerConfigOptions GlobalOptions { get; } = new TestAnalyzerConfigOptions(globalOptions);
 
 		public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => s_fileOptions;
 

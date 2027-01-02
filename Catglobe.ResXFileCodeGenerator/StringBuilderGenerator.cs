@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Web;
 using System.Xml.Linq;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Catglobe.ResXFileCodeGenerator;
 
@@ -136,6 +137,7 @@ internal sealed partial class StringBuilderGenerator : IGenerator
 
         string containerClassName = options.ClassName;
         string containerTypeName = options.ClassName;
+        string resourceManagerBaseName = options.EmbeddedFilename;
 
         if (classSpec is not null)
         {
@@ -144,6 +146,13 @@ internal sealed partial class StringBuilderGenerator : IGenerator
 	        // type for typeof(...), otherwise ResourceManager mode generates an unresolved type name.
 	        containerClassName = classSpec.SymbolReference.TheType.Name;
 	        containerTypeName = classSpec.SymbolReference.TheType.FullyQualifiedName;
+
+	        if (options.UseDependentUponConvention)
+	        {
+		        // With EmbeddedResourceUseDependentUponConvention the SDK embeds the resx under the
+		        // namespace and type name of the dependent source file instead of the resx file name.
+		        resourceManagerBaseName = GetDependentUponResourceName(classSpec, options);
+	        }
         }
 
         if (options.InnerClassVisibility != Visibility.NotGenerated)
@@ -194,7 +203,7 @@ internal sealed partial class StringBuilderGenerator : IGenerator
 		if (options.UseResManager)
             GenerateCode(parsed.Value, options,  indent, containerClassName, builder, errorsAndWarnings, cancellationToken);
         else
-            GenerateResourceManager(parsed.Value, options, indent, containerClassName, containerTypeName, builder, errorsAndWarnings, cancellationToken);
+            GenerateResourceManager(parsed.Value, options, indent, containerClassName, containerTypeName, resourceManagerBaseName, builder, errorsAndWarnings, cancellationToken);
 
         if (options.InnerClassVisibility != Visibility.NotGenerated)
         {
@@ -391,6 +400,41 @@ internal sealed partial class StringBuilderGenerator : IGenerator
         builder.AppendLineLF(";");
 
         return builder;
+    }
+
+    private static string GetDependentUponResourceName(ClassSpec classSpec, FileOptions options)
+    {
+        var type = classSpec.SymbolReference.TheType.TypeSymbol;
+        var typeName = GetFirstTypeNameInMatchingFile(type, options) ?? GetOutermostTypeName(type);
+        var ns = classSpec.SymbolReference.Namespace;
+        return string.IsNullOrEmpty(ns) ? typeName : $"{ns}.{typeName}";
+    }
+
+    private static string? GetFirstTypeNameInMatchingFile(ITypeSymbol type, FileOptions options)
+    {
+        foreach (var reference in type.DeclaringSyntaxReferences)
+        {
+            var tree = reference.SyntaxTree;
+            if (!Utilities.BasenameFromPath(tree.FilePath, out var basename, out _))
+                continue;
+            if (!string.Equals(basename, options.GroupedFile.Basename, StringComparison.Ordinal))
+                continue;
+
+            if (tree.GetRoot() is { } root &&
+                root.DescendantNodes().OfType<TypeDeclarationSyntax>().FirstOrDefault() is { } firstType)
+            {
+                return firstType.Identifier.Text;
+            }
+        }
+        return null;
+    }
+
+    private static string GetOutermostTypeName(ITypeSymbol type)
+    {
+        var outermost = type;
+        while (outermost.ContainingType is { } containing)
+            outermost = containing;
+        return outermost.Name;
     }
 
 }

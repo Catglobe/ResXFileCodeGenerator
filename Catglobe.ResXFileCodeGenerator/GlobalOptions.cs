@@ -15,6 +15,7 @@ internal sealed record GlobalOptions // this must be a record or implement IEqua
     public bool PublicClass { get; }
     public string ClassNamePostfix { get; }
     public bool UseResManager { get; }
+    public bool UseDependentUponConvention { get; }
     public bool IsValid { get; }
 
     public GlobalOptions(AnalyzerConfigOptions options)
@@ -104,6 +105,11 @@ internal sealed record GlobalOptions // this must be a record or implement IEqua
         {
             UseResManager = true;
         }
+
+        UseDependentUponConvention =
+            options.TryGetValue("build_property.EmbeddedResourceUseDependentUponConvention", out var dependentUponConventionSwitch) &&
+            dependentUponConventionSwitch is { Length: > 0 } &&
+            dependentUponConventionSwitch.Equals("true", StringComparison.OrdinalIgnoreCase);
     }
 
     public static GlobalOptions Select(AnalyzerConfigOptionsProvider provider, CancellationToken token)
